@@ -255,7 +255,10 @@ async function notify(env, title, body, click) {
     const topic = await getTopic(env);
     const headers = { 'Title': title, 'Priority': '5', 'Tags': 'bell' };
     if (click) headers['Click'] = click;
-    const r = await fetch('https://ntfy.sh/' + encodeURIComponent(topic), { method: 'POST', headers: headers, body: body });
+    const ac = new AbortController();
+    const t = setTimeout(function () { ac.abort(); }, 5000);
+    const r = await fetch('https://ntfy.sh/' + encodeURIComponent(topic), { method: 'POST', headers: headers, body: body, signal: ac.signal });
+    clearTimeout(t);
     return r.status;
   } catch (e) {
     return 0;
@@ -340,8 +343,8 @@ export default {
         }), { headers: { 'content-type': 'application/manifest+json' } });
       }
 
-      if (url.pathname === '/api/order' && req.method === 'POST') return await handleOrder(req, env, cors, url);
-      if (url.pathname === '/api/booking' && req.method === 'POST') return await handleBooking(req, env, cors, url);
+      if (url.pathname === '/api/order' && req.method === 'POST') return await handleOrder(req, env, cors, url, ctx);
+      if (url.pathname === '/api/booking' && req.method === 'POST') return await handleBooking(req, env, cors, url, ctx);
 
       if (url.pathname.indexOf('/t/') === 0 && req.method === 'GET') {
         const tk = url.pathname.slice(3).replace(/[^a-f0-9]/gi, '').slice(0, 32);
@@ -449,7 +452,7 @@ export default {
   }
 };
 
-async function handleOrder(req, env, cors, url) {
+async function handleOrder(req, env, cors, url, ctx) {
   const b = await readJson(req);
   if (!b) return json({ ok: false, error: 'bad_request' }, 400, cors);
   if (b.hp) return json({ ok: true, code: '', total: 0 }, 200, cors);
@@ -502,12 +505,13 @@ async function handleOrder(req, env, cors, url) {
     name + ' - ' + phone + '\n' + address + '\n' +
     lines.join('\n') + '\n' +
     'الإجمالي: ' + total + ' جنيه' + (note ? ('\nملاحظة: ' + note) : '');
-  await notify(env, 'New order ' + code + ' - ' + total + ' LE', body, url.origin + '/admin');
+  const push = notify(env, 'New order ' + code + ' - ' + total + ' LE', body, url.origin + '/admin');
+  if (ctx && ctx.waitUntil) ctx.waitUntil(push); else await push;
 
   return json({ ok: true, code: code, total: total, status: 'confirmed', track: url.origin + '/t/' + token }, 200, cors);
 }
 
-async function handleBooking(req, env, cors, url) {
+async function handleBooking(req, env, cors, url, ctx) {
   const b = await readJson(req);
   if (!b) return json({ ok: false, error: 'bad_request' }, 400, cors);
   if (b.hp) return json({ ok: true, code: '' }, 200, cors);
@@ -544,7 +548,8 @@ async function handleBooking(req, env, cors, url) {
   const body = 'حجز ترابيزة جديد ' + code + '\n' +
     name + ' - ' + phone + '\n' +
     party + ' أفراد - ' + date + ' الساعة ' + time + (note ? ('\nملاحظة: ' + note) : '');
-  await notify(env, 'New booking ' + code + ' - ' + party + 'p ' + date + ' ' + time, body, url.origin + '/admin');
+  const pushB = notify(env, 'New booking ' + code + ' - ' + party + 'p ' + date + ' ' + time, body, url.origin + '/admin');
+  if (ctx && ctx.waitUntil) ctx.waitUntil(pushB); else await pushB;
 
   return json({ ok: true, code: code, status: 'new', track: url.origin + '/t/' + token }, 200, cors);
 }
