@@ -1,0 +1,308 @@
+// Sensei Sushi orders + bookings API and admin dashboard (Cloudflare Worker + D1)
+const MENU = {"i0": {"n": "Classic Shrimp", "c": "Noodles", "v": [["", 260]]}, "i1": {"n": "Classic Beef", "c": "Noodles", "v": [["", 240]]}, "i2": {"n": "Sweet & Sour Shrimp", "c": "Noodles", "v": [["", 270]]}, "i3": {"n": "Creamy Sesame Noodles", "c": "Noodles", "v": [["", 240]]}, "i4": {"n": "Beef Ramen", "c": "Noodles", "v": [["", 250]]}, "i5": {"n": "Spicy Lemon", "c": "Fried Rolls", "v": [["5 pcs", 150], ["10 pcs", 280]]}, "i6": {"n": "New Hot Roll", "c": "Fried Rolls", "v": [["5 pcs", 175], ["10 pcs", 330]]}, "i7": {"n": "Crispy Shrimp", "c": "Fried Rolls", "v": [["5 pcs", 125], ["10 pcs", 230]]}, "i8": {"n": "Golden Lemon", "c": "Fried Rolls", "v": [["5 pcs", 175]]}, "i9": {"n": "Creamy Lava", "c": "Fried Rolls", "v": [["5 pcs", 175]]}, "i10": {"n": "Dragon Roll", "c": "Fried Rolls", "v": [["5 pcs", 125]]}, "i11": {"n": "Volcano", "c": "Fried Rolls", "v": [["5 pcs", 200]]}, "i12": {"n": "Hot Dynamite", "c": "Fried Rolls", "v": [["5 pcs", 200]]}, "i13": {"n": "Crispy Crab", "c": "Fried Rolls", "v": [["5 pcs", 175]]}, "i14": {"n": "California", "c": "Maki Rolls", "v": [["5 pcs", 125]]}, "i15": {"n": "Crab Masago", "c": "Maki Rolls", "v": [["5 pcs", 150]]}, "i16": {"n": "New Philadelphia", "c": "Maki Rolls", "v": [["5 pcs", 150]]}, "i17": {"n": "Pinky G Roll", "c": "Maki Rolls", "v": [["5 pcs", 200]]}, "i18": {"n": "Shrimp Paste", "c": "Maki Rolls", "v": [["5 pcs", 175]]}, "i19": {"n": "Alaska Roll", "c": "Maki Rolls", "v": [["5 pcs", 125]]}, "i20": {"n": "Smoked Salmon Roll", "c": "Maki Rolls", "v": [["5 pcs", 150]]}, "i21": {"n": "Merry Roll", "c": "Maki Rolls", "v": [["5 pcs", 200]]}, "i22": {"n": "Philadelphia", "c": "Maki Rolls", "v": [["5 pcs", 225]]}, "i23": {"n": "Crab Maki", "c": "Hosomaki", "v": [["5 pcs", 120]]}, "i24": {"n": "Shrimp Maki", "c": "Hosomaki", "v": [["5 pcs", 135]]}, "i25": {"n": "Futomaki Roll", "c": "Hosomaki", "v": [["5 pcs", 150]]}, "i26": {"n": "Crab", "c": "Hand Rolls", "v": [["", 75]]}, "i27": {"n": "Shrimp", "c": "Hand Rolls", "v": [["", 100]]}, "i28": {"n": "Salmon Nigiri", "c": "Nigiri", "v": [["", 40]]}, "i29": {"n": "Salmon Mayo Nigiri", "c": "Nigiri", "v": [["", 40]]}, "i30": {"n": "Crab Nigiri", "c": "Nigiri", "v": [["", 30]]}, "i31": {"n": "Red Caviar Nigiri", "c": "Nigiri", "v": [["", 35]]}, "i32": {"n": "Shrimp Nigiri", "c": "Nigiri", "v": [["", 35]]}, "i33": {"n": "Shrimp Tempura Nigiri", "c": "Nigiri", "v": [["", 35]]}, "i34": {"n": "Crab Tempura Nigiri", "c": "Nigiri", "v": [["", 30]]}, "i35": {"n": "Combo", "c": "Combos", "v": [["15 pcs", 440], ["25 pcs", 750], ["45 pcs", 1350]]}, "i36": {"n": "Salmon Sashimi", "c": "Sashimi", "v": [["", 180]]}, "i37": {"n": "Crab Salad", "c": "Sides", "v": [["", 100]]}, "i38": {"n": "Shrimp Salad", "c": "Sides", "v": [["", 100]]}, "i39": {"n": "Shrimp Tempura", "c": "Sides", "v": [["6 pcs", 100]]}, "i40": {"n": "Ginger", "c": "Sides", "v": [["", 25]]}, "i41": {"n": "Wasabi", "c": "Sides", "v": [["", 25]]}, "i42": {"n": "Masago", "c": "Sides", "v": [["", 50]]}, "i43": {"n": "Sauce · Hot Mayo", "c": "Sides", "v": [["", 30]]}, "i44": {"n": "Sauce · Teriyaki", "c": "Sides", "v": [["", 30]]}, "i45": {"n": "Sauce · Sweet Chilli", "c": "Sides", "v": [["", 30]]}, "i46": {"n": "Sauce · Soya", "c": "Sides", "v": [["", 30]]}, "i47": {"n": "Sauce · Sriracha", "c": "Sides", "v": [["", 30]]}, "i48": {"n": "Water", "c": "Drinks", "v": [["", 15]]}, "i49": {"n": "V Cola", "c": "Drinks", "v": [["", 25]]}, "i50": {"n": "Blue Tea", "c": "Drinks", "v": [["", 80]]}};
+const DASH = "<!doctype html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\n<meta name=\"theme-color\" content=\"#0b0b0c\">\n<title>سينسي سوشي — الطلبات</title>\n<link rel=\"manifest\" href=\"/manifest.webmanifest\">\n<style>\n:root{--bg:#0b0b0c;--ink:#151517;--ink2:#1c1c1f;--line:#2a2a2e;--line2:#3a3a40;--white:#f4f2ee;--muted:#9c9a96;--red:#da0f10;--green:#1f9d55;--amber:#d99a00;--blue:#2f6fed}\n*{box-sizing:border-box}\nhtml,body{margin:0;padding:0;background:var(--bg);color:var(--white);font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",Tahoma,Arial,sans-serif}\nbody{padding-bottom:80px;-webkit-text-size-adjust:100%}\nheader{position:sticky;top:0;z-index:20;background:rgba(11,11,12,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}\nheader h1{font-size:1rem;margin:0;flex:1;font-weight:800;letter-spacing:.02em}\nheader .dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:0 0 auto}\nheader .dot.off{background:var(--red)}\nheader button{background:transparent;border:1px solid var(--line2);color:var(--muted);border-radius:8px;padding:6px 10px;font:inherit;font-size:.78rem}\nnav{display:flex;gap:6px;padding:10px 14px 0}\nnav button{flex:1;background:var(--ink);border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:9px 6px;font:inherit;font-size:.86rem;font-weight:700}\nnav button.on{background:var(--red);border-color:var(--red);color:#fff}\nmain{padding:12px 14px}\n.card{background:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 13px;margin-bottom:10px}\n.card.new{border-color:var(--red)}\n.card .top{display:flex;align-items:center;gap:8px;margin-bottom:6px}\n.card .code{font-weight:800;font-size:.9rem;color:var(--red);font-variant-numeric:tabular-nums}\n.card .time{font-size:.72rem;color:var(--muted);margin-right:auto}\n.card .who{font-size:.95rem;font-weight:700}\n.card .phone{color:var(--white);text-decoration:none;font-size:.9rem;font-variant-numeric:tabular-nums}\n.card .addr{font-size:.84rem;color:var(--muted);line-height:1.5;margin-top:4px}\n.items{margin:8px 0 0;padding:0;list-style:none;font-size:.86rem}\n.items li{display:flex;gap:8px;padding:3px 0;border-bottom:1px dotted var(--line)}\n.items li:last-child{border:0}\n.items .q{color:var(--red);font-weight:800;flex:0 0 auto}\n.items .nm{flex:1}\n.items .pr{color:var(--muted);font-variant-numeric:tabular-nums}\n.total{display:flex;justify-content:space-between;margin-top:8px;font-weight:800;font-size:1rem;border-top:1px solid var(--line);padding-top:8px}\n.total b{color:var(--red)}\n.note{font-size:.82rem;color:var(--amber);margin-top:6px}\n.actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}\n.actions a,.actions button{flex:1 1 auto;min-width:70px;text-align:center;text-decoration:none;font:inherit;font-size:.78rem;font-weight:700;border-radius:9px;padding:8px 6px;border:1px solid var(--line2);background:var(--ink2);color:var(--white)}\n.actions .call{background:var(--green);border-color:var(--green)}\n.actions .go{background:var(--blue);border-color:var(--blue)}\n.actions .done{background:#2a2a2e}\n.badge{display:inline-block;font-size:.68rem;font-weight:800;padding:3px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--muted)}\n.badge.new{color:#fff;background:var(--red);border-color:var(--red)}\n.badge.confirmed{color:#fff;background:var(--blue);border-color:var(--blue)}\n.badge.out{color:#111;background:var(--amber);border-color:var(--amber)}\n.badge.done{color:#fff;background:var(--green);border-color:var(--green)}\n.badge.cancelled{opacity:.5}\nh2{font-size:.95rem;margin:16px 0 8px;color:var(--muted);font-weight:800}\n.empty{text-align:center;color:var(--muted);font-size:.9rem;padding:40px 0}\n.filters{display:flex;gap:6px;margin-bottom:10px}\n.filters input{flex:1;background:var(--ink);border:1px solid var(--line);color:var(--white);border-radius:9px;padding:9px 11px;font:inherit;font-size:.9rem}\n.filters button{background:var(--ink);border:1px solid var(--line);color:var(--muted);border-radius:9px;padding:9px 12px;font:inherit;font-size:.82rem;font-weight:700}\n.stat{display:flex;gap:8px;margin-bottom:12px}\n.stat div{flex:1;background:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}\n.stat b{display:block;font-size:1.3rem;color:var(--red)}\n.stat span{font-size:.7rem;color:var(--muted)}\n.topic{font-family:ui-monospace,Menlo,monospace;background:#000;border:1px solid var(--line2);border-radius:9px;padding:10px;word-break:break-all;font-size:.86rem;direction:ltr;text-align:left}\n.setrow{display:flex;gap:8px;margin-top:10px}\n.setrow a,.setrow button{flex:1;text-align:center;text-decoration:none;font:inherit;font-size:.85rem;font-weight:700;border-radius:9px;padding:10px;background:var(--ink2);border:1px solid var(--line2);color:var(--white)}\n.setrow .primary{background:var(--red);border-color:var(--red)}\n#toast{position:fixed;left:12px;right:12px;bottom:16px;z-index:50;background:var(--red);color:#fff;border-radius:12px;padding:12px 14px;font-weight:800;font-size:.9rem;box-shadow:0 8px 30px rgba(0,0,0,.6);display:none}\n.hint{font-size:.78rem;color:var(--muted);line-height:1.6;margin-top:8px}\n</style>\n</head>\n<body>\n<header>\n  <span class=\"dot\" id=\"dot\"></span>\n  <h1>سينسي سوشي — لوحة الطلبات</h1>\n  <button id=\"refresh\">تحديث</button>\n  <button id=\"logout\">خروج</button>\n</header>\n<nav>\n  <button data-tab=\"orders\" class=\"on\">الطلبات <span id=\"nOrders\"></span></button>\n  <button data-tab=\"bookings\">الحجوزات <span id=\"nBookings\"></span></button>\n  <button data-tab=\"settings\">الإعدادات</button>\n</nav>\n<main>\n  <section id=\"tab-orders\">\n    <div class=\"stat\">\n      <div><b id=\"sToday\">0</b><span>طلبات النهاردة</span></div>\n      <div><b id=\"sNew\">0</b><span>مستنية تأكيد</span></div>\n      <div><b id=\"sSales\">0</b><span>مبيعات النهاردة</span></div>\n    </div>\n    <div class=\"filters\">\n      <input id=\"q\" placeholder=\"دوّر بالاسم أو الرقم\">\n      <button id=\"showAll\">الكل</button>\n    </div>\n    <div id=\"orders\"></div>\n  </section>\n  <section id=\"tab-bookings\" style=\"display:none\">\n    <div class=\"filters\">\n      <input id=\"qb\" placeholder=\"دوّر بالاسم أو الرقم\">\n      <button id=\"showAllB\">الكل</button>\n    </div>\n    <div id=\"bookings\"></div>\n  </section>\n  <section id=\"tab-settings\" style=\"display:none\">\n    <div class=\"card\">\n      <div class=\"who\">تنبيه الموبايل</div>\n      <p class=\"hint\">نزّل تطبيق ntfy واشترك في الموضوع ده، وهتوصلك رسالة على الموبايل أول ما ييجي طلب أو حجز.</p>\n      <div class=\"topic\" id=\"topic\">...</div>\n      <div class=\"setrow\">\n        <button class=\"primary\" id=\"copyTopic\">انسخ الموضوع</button>\n        <a id=\"ntfyApp\" href=\"https://ntfy.sh\" target=\"_blank\" rel=\"noopener\">افتح ntfy</a>\n      </div>\n      <div class=\"setrow\">\n        <a id=\"ntfySub\" href=\"#\" target=\"_blank\" rel=\"noopener\">اشترك من هنا</a>\n      </div>\n    </div>\n    <div class=\"card\">\n      <div class=\"who\">تصدير</div>\n      <div class=\"setrow\">\n        <button id=\"csvOrders\">طلبات CSV</button>\n        <button id=\"csvBookings\">حجوزات CSV</button>\n      </div>\n      <p class=\"hint\">الملف بينزل على جهازك ويفتح في Excel.</p>\n    </div>\n    <div class=\"card\">\n      <div class=\"who\">آخر تحديث</div>\n      <p class=\"hint\" id=\"lastSync\">—</p>\n      <p class=\"hint\">الصفحة بتحدّث نفسها كل ٢٠ ثانية وهي مفتوحة.</p>\n    </div>\n  </section>\n</main>\n<div id=\"toast\"></div>\n<script>\n(function(){\n  var state = {orders:[], bookings:[], topic:'', lastId:0, tab:'orders', all:false, allB:false, loaded:false};\n  function $(id){return document.getElementById(id);}\n  function el(tag, cls, text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;}\n  function money(n){return Number(n||0).toLocaleString('en-US');}\n  function cairo(iso){\n    try{\n      var d=new Date(iso);\n      return d.toLocaleString('ar-EG',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:true});\n    }catch(e){return iso;}\n  }\n  var STATUS = {new:'جديد', confirmed:'مؤكد', out:'مع السواق', done:'تم', cancelled:'ملغي'};\n  function badge(s){return el('span','badge '+s, STATUS[s]||s);}\n\n  function api(path, opts){\n    opts = opts || {};\n    opts.credentials = 'same-origin';\n    if (opts.body && typeof opts.body !== 'string'){ opts.body = JSON.stringify(opts.body); opts.headers = {'content-type':'application/json'}; }\n    return fetch(path, opts).then(function(r){\n      if (r.status === 401){ location.href = '/admin'; throw new Error('auth'); }\n      return r.json();\n    });\n  }\n\n  function beep(){\n    try{\n      var C = window.AudioContext || window.webkitAudioContext; if(!C) return;\n      var c = new C(); var o = c.createOscillator(); var g = c.createGain();\n      o.type='sine'; o.frequency.value=880; g.gain.value=0.18;\n      o.connect(g); g.connect(c.destination); o.start();\n      setTimeout(function(){o.frequency.value=1180;},160);\n      setTimeout(function(){o.stop(); c.close();},420);\n    }catch(e){}\n  }\n  function toast(msg){\n    var t=$('toast'); t.textContent=msg; t.style.display='block';\n    setTimeout(function(){t.style.display='none';},6000);\n  }\n\n  function renderOrders(){\n    var box = $('orders'); box.innerHTML='';\n    var q = ($('q').value||'').trim().toLowerCase();\n    var list = state.orders.filter(function(o){\n      if(!state.all && o.status==='done') return false;\n      if(!q) return true;\n      return (o.name+' '+o.phone+' '+o.code).toLowerCase().indexOf(q) >= 0;\n    });\n    if(!list.length){ box.appendChild(el('div','empty','مفيش طلبات هنا')); }\n    list.forEach(function(o){\n      var c = el('div','card'+(o.status==='new'?' new':''));\n      var top = el('div','top');\n      top.appendChild(el('span','code',o.code));\n      top.appendChild(badge(o.status));\n      top.appendChild(el('span','time',cairo(o.created_at)));\n      c.appendChild(top);\n      var who = el('div','who');\n      who.appendChild(el('span',null,o.name+' · '));\n      var a = el('a','phone',o.phone); a.href='tel:'+o.phone; who.appendChild(a);\n      c.appendChild(who);\n      c.appendChild(el('div','addr',o.address));\n      var ul = el('ul','items');\n      var items = [];\n      try{ items = JSON.parse(o.items||'[]'); }catch(e){}\n      items.forEach(function(it){\n        var li = el('li');\n        li.appendChild(el('span','q',it.qty+'x'));\n        li.appendChild(el('span','nm',it.name + (it.size?(' · '+it.size):'')));\n        li.appendChild(el('span','pr',money(it.price*it.qty)+' ج'));\n        ul.appendChild(li);\n      });\n      c.appendChild(ul);\n      var tot = el('div','total'); tot.appendChild(el('span',null,'الإجمالي')); tot.appendChild(el('b',null,money(o.total)+' ج.م')); c.appendChild(tot);\n      if(o.note) c.appendChild(el('div','note','ملاحظة: '+o.note));\n      var act = el('div','actions');\n      var call = el('a','call','اتصل'); call.href='tel:'+o.phone; act.appendChild(call);\n      if(o.status!=='confirmed' && o.status!=='done'){ var b1=el('button','go','تأكيد'); b1.onclick=function(){ setStatus(o,'confirmed'); }; act.appendChild(b1); }\n      if(o.status!=='out' && o.status!=='done'){ var b2=el('button',null,'مع السواق'); b2.onclick=function(){ setStatus(o,'out'); }; act.appendChild(b2); }\n      if(o.status!=='done'){ var b3=el('button','done','تم'); b3.onclick=function(){ setStatus(o,'done'); }; act.appendChild(b3); }\n      var b4=el('button',null,'ملغي'); b4.onclick=function(){ setStatus(o,'cancelled'); }; act.appendChild(b4);\n      c.appendChild(act);\n      box.appendChild(c);\n    });\n    $('nOrders').textContent = state.orders.filter(function(o){return o.status==='new';}).length || '';\n    var today = new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});\n    var todays = state.orders.filter(function(o){ return cairoISO(o.created_at) === today; });\n    $('sToday').textContent = todays.length;\n    $('sNew').textContent = state.orders.filter(function(o){return o.status==='new';}).length;\n    $('sSales').textContent = todays.filter(function(o){return o.status!=='cancelled';}).reduce(function(a,o){return a+Number(o.total||0);},0).toLocaleString('en-US');\n  }\n  function cairoISO(iso){\n    try{ return new Date(iso).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}); }catch(e){ return ''; }\n  }\n\n  function renderBookings(){\n    var box=$('bookings'); box.innerHTML='';\n    var q=($('qb').value||'').trim().toLowerCase();\n    var list = state.bookings.filter(function(b){\n      if(!state.allB && b.status==='cancelled') return false;\n      if(!q) return true;\n      return (b.name+' '+b.phone+' '+b.code+' '+b.date).toLowerCase().indexOf(q)>=0;\n    });\n    if(!list.length) box.appendChild(el('div','empty','مفيش حجوزات هنا'));\n    var groups={};\n    list.forEach(function(b){ (groups[b.date]=groups[b.date]||[]).push(b); });\n    Object.keys(groups).sort().forEach(function(d){\n      box.appendChild(el('h2',null,d));\n      groups[d].forEach(function(b){\n        var c=el('div','card'+(b.status==='new'?' new':''));\n        var top=el('div','top');\n        top.appendChild(el('span','code',b.code));\n        top.appendChild(badge(b.status));\n        top.appendChild(el('span','time',b.time));\n        c.appendChild(top);\n        var who=el('div','who',b.name+' · '+b.party+' أفراد');\n        c.appendChild(who);\n        if(b.phone){ var a=el('a','phone',b.phone); a.href='tel:'+b.phone; c.appendChild(a); }\n        if(b.note) c.appendChild(el('div','note','ملاحظة: '+b.note));\n        c.appendChild(el('div','addr','اتسجلت: '+cairo(b.created_at)));\n        var act=el('div','actions');\n        if(b.phone){ var call=el('a','call','اتصل'); call.href='tel:'+b.phone; act.appendChild(call); }\n        if(b.status!=='confirmed'){ var ok=el('button','go','تأكيد'); ok.onclick=function(){ setBookingStatus(b,'confirmed'); }; act.appendChild(ok); }\n        var no=el('button',null,'ملغي'); no.onclick=function(){ setBookingStatus(b,'cancelled'); }; act.appendChild(no);\n        c.appendChild(act);\n        box.appendChild(c);\n      });\n    });\n    $('nBookings').textContent = state.bookings.filter(function(b){return b.status==='new';}).length || '';\n  }\n\n  function setStatus(o, s){\n    api('/api/admin/order/'+o.id+'/status',{method:'POST',body:{status:s}}).then(function(r){\n      if(r && r.ok){ o.status=s; renderOrders(); }\n    });\n  }\n  function setBookingStatus(b, s){\n    api('/api/admin/booking/'+b.id+'/status',{method:'POST',body:{status:s}}).then(function(r){\n      if(r && r.ok){ b.status=s; renderBookings(); }\n    });\n  }\n\n  function load(first){\n    return api('/api/admin/state').then(function(r){\n      if(!r || !r.ok) return;\n      var prevMax = state.orders.length ? Math.max.apply(null, state.orders.map(function(o){return o.id;})) : 0;\n      state.orders = r.orders || [];\n      state.bookings = r.bookings || [];\n      state.topic = r.topic || '';\n      var newMax = state.orders.length ? Math.max.apply(null, state.orders.map(function(o){return o.id;})) : 0;\n      if(state.loaded && newMax > prevMax){ beep(); toast('طلب جديد ' + (state.orders[0] ? state.orders[0].code : '')); }\n      state.loaded = true;\n      $('dot').className = 'dot';\n      $('lastSync').textContent = new Date().toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour12:true});\n      if(state.topic){\n        $('topic').textContent = state.topic;\n        $('ntfySub').href = 'https://ntfy.sh/' + state.topic;\n      }\n      renderOrders(); renderBookings();\n    }).catch(function(){ $('dot').className='dot off'; });\n  }\n\n  document.querySelectorAll('nav button').forEach(function(b){\n    b.onclick=function(){\n      state.tab=b.getAttribute('data-tab');\n      document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('on',x===b);});\n      ['orders','bookings','settings'].forEach(function(t){ $('tab-'+t).style.display = (t===state.tab?'':'none'); });\n      window.scrollTo(0,0);\n    };\n  });\n  $('refresh').onclick=function(){ load(false); };\n  $('logout').onclick=function(){ fetch('/api/admin/logout',{method:'POST',credentials:'same-origin'}).then(function(){ location.href='/admin'; }); };\n  $('q').oninput=renderOrders;\n  $('qb').oninput=renderBookings;\n  $('showAll').onclick=function(){ state.all=!state.all; $('showAll').textContent = state.all?'المفتوحة':'الكل'; renderOrders(); };\n  $('showAllB').onclick=function(){ state.allB=!state.allB; $('showAllB').textContent = state.allB?'بدون الملغي':'الكل'; renderBookings(); };\n  $('copyTopic').onclick=function(){ if(navigator.clipboard){ navigator.clipboard.writeText(state.topic); toast('اتنسخ'); } };\n  function csv(rows, name){\n    var out = rows.map(function(r){ return r.map(function(v){ return '\"'+String(v==null?'':v).replace(/\"/g,'\"\"')+'\"'; }).join(','); }).join('\\r\\n');\n    var blob = new Blob(['\\ufeff'+out],{type:'text/csv;charset=utf-8'});\n    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click();\n  }\n  $('csvOrders').onclick=function(){\n    var rows=[['code','created_at','name','phone','address','items','total','status','note']];\n    state.orders.forEach(function(o){\n      var items=[]; try{ items=JSON.parse(o.items||'[]'); }catch(e){}\n      rows.push([o.code,o.created_at,o.name,o.phone,o.address,items.map(function(i){return i.qty+'x '+i.name+(i.size?' '+i.size:'');}).join(' | '),o.total,o.status,o.note||'']);\n    });\n    csv(rows,'sensei-orders.csv');\n  };\n  $('csvBookings').onclick=function(){\n    var rows=[['code','created_at','name','phone','party','date','time','status','note']];\n    state.bookings.forEach(function(b){ rows.push([b.code,b.created_at,b.name,b.phone||'',b.party,b.date,b.time,b.status,b.note||'']); });\n    csv(rows,'sensei-bookings.csv');\n  };\n\n  load(true);\n  setInterval(function(){ if(document.visibilityState!=='hidden') load(false); }, 20000);\n})();\n</script>\n</body>\n</html>\n";
+
+const ORIGINS = ['https://sheriffsalem.github.io'];
+
+function corsHeaders(req) {
+  const o = req.headers.get('Origin') || '';
+  const ok = ORIGINS.indexOf(o) >= 0 || /^http:\/\/localhost(:\d+)?$/.test(o) || /^http:\/\/127\.0\.0\.1(:\d+)?$/.test(o);
+  const h = {
+    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'content-type',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin'
+  };
+  if (ok) h['Access-Control-Allow-Origin'] = o;
+  return h;
+}
+
+function json(obj, status, extra) {
+  return new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, extra || {})
+  });
+}
+
+function html(body, status) {
+  return new Response(body, {
+    status: status || 200,
+    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }
+  });
+}
+
+function clean(s, max) {
+  return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function digits(s) {
+  return String(s == null ? '' : s).replace(/[^\d+]/g, '').slice(0, 16);
+}
+
+async function sha256hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+
+function timingSafe(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let out = 0;
+  for (let i = 0; i < a.length; i++) out |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return out === 0;
+}
+
+async function readJson(req) {
+  try {
+    const t = await req.text();
+    if (!t || t.length > 20000) return null;
+    return JSON.parse(t);
+  } catch (e) { return null; }
+}
+
+function clientIp(req) {
+  return req.headers.get('CF-Connecting-IP') || '0.0.0.0';
+}
+
+const LOGIN_HITS = new Map();
+
+async function getTopic(env) {
+  const row = await env.DB.prepare("SELECT v FROM settings WHERE k='ntfy_topic'").first();
+  if (row && row.v) return row.v;
+  const t = 'sensei-' + Array.from(crypto.getRandomValues(new Uint8Array(10))).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  await env.DB.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('ntfy_topic', ?)").bind(t).run();
+  const again = await env.DB.prepare("SELECT v FROM settings WHERE k='ntfy_topic'").first();
+  return (again && again.v) || t;
+}
+
+async function notify(env, title, body, click) {
+  try {
+    const topic = await getTopic(env);
+    const headers = { 'Title': title, 'Priority': '5', 'Tags': 'bell' };
+    if (click) headers['Click'] = click;
+    const r = await fetch('https://ntfy.sh/' + encodeURIComponent(topic), { method: 'POST', headers: headers, body: body });
+    return r.status;
+  } catch (e) {
+    return 0;
+  }
+}
+
+async function sessionValue(env) {
+  return await sha256hex('sensei-session-v1|' + (env.PASSCODE || ''));
+}
+
+async function authed(req, env) {
+  if (!env.PASSCODE) return false;
+  const cookie = req.headers.get('Cookie') || '';
+  const m = cookie.match(/(?:^|;\s*)ses=([a-f0-9]{64})/);
+  if (!m) return false;
+  return timingSafe(m[1], await sessionValue(env));
+}
+
+function setCookie(value, maxAge) {
+  return 'ses=' + value + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
+}
+
+function loginPage(msg) {
+  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0b0c">' +
+    '<title>سينسي سوشي — دخول</title><style>' +
+    'body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0b0c;color:#f4f2ee;font-family:-apple-system,Tahoma,Arial,sans-serif;padding:20px}' +
+    'form{width:100%;max-width:360px;background:#151517;border:1px solid #2a2a2e;border-radius:16px;padding:24px}' +
+    'h1{font-size:1.1rem;margin:0 0 6px}p{color:#9c9a96;font-size:.85rem;margin:0 0 18px;line-height:1.5}' +
+    'input{width:100%;box-sizing:border-box;background:#0e0e10;border:1px solid #3a3a40;border-radius:10px;padding:13px;color:#fff;font:inherit;font-size:1rem;margin-bottom:12px}' +
+    'button{width:100%;background:#da0f10;border:0;border-radius:10px;padding:13px;color:#fff;font:inherit;font-weight:800;font-size:1rem}' +
+    '.e{color:#da0f10;font-size:.82rem;margin:0 0 12px;min-height:1em}' +
+    '</style></head><body><form id="f"><h1>سينسي سوشي</h1><p>لوحة الطلبات والحجوزات. اكتب كلمة السر.</p>' +
+    '<p class="e" id="e">' + (msg || '') + '</p>' +
+    '<input id="p" type="password" autocomplete="current-password" placeholder="كلمة السر" required>' +
+    '<button type="submit">دخول</button></form><script>' +
+    'document.getElementById("f").onsubmit=function(e){e.preventDefault();' +
+    'var p=document.getElementById("p").value;' +
+    'fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({passcode:p})})' +
+    '.then(function(r){return r.json();}).then(function(r){ if(r&&r.ok){location.reload();} else {document.getElementById("e").textContent="كلمة السر غلط";} })' +
+    '.catch(function(){document.getElementById("e").textContent="حصلت مشكلة، جرب تاني";});};' +
+    '</script></body></html>';
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const cors = corsHeaders(req);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+    try {
+      if (!env.DB) return json({ ok: false, error: 'no_db' }, 503, cors);
+
+      if (url.pathname === '/') return Response.redirect(url.origin + '/admin', 302);
+      if (url.pathname === '/api/health') {
+        const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM orders').first();
+        return json({ ok: true, orders: c ? c.n : 0, hasPasscode: !!env.PASSCODE }, 200, cors);
+      }
+      if (url.pathname === '/manifest.webmanifest') {
+        return new Response(JSON.stringify({
+          name: 'سينسي سوشي — الطلبات', short_name: 'Sensei Admin', start_url: '/admin',
+          display: 'standalone', background_color: '#0b0b0c', theme_color: '#0b0b0c',
+          icons: [{ src: 'https://sheriffsalem.github.io/sensei-sushi-home/assets/logo.png', sizes: '512x512', type: 'image/png' }]
+        }), { headers: { 'content-type': 'application/manifest+json' } });
+      }
+
+      if (url.pathname === '/api/order' && req.method === 'POST') return await handleOrder(req, env, cors, url);
+      if (url.pathname === '/api/booking' && req.method === 'POST') return await handleBooking(req, env, cors, url);
+
+      if (url.pathname === '/api/admin/login' && req.method === 'POST') {
+        const ip = clientIp(req);
+        const now = Date.now();
+        const rec = LOGIN_HITS.get(ip) || { n: 0, t: now };
+        if (now - rec.t > 600000) { rec.n = 0; rec.t = now; }
+        if (rec.n >= 12) return json({ ok: false, error: 'too_many' }, 429, cors);
+        const b = await readJson(req);
+        const given = b && typeof b.passcode === 'string' ? b.passcode : '';
+        const ok = env.PASSCODE && timingSafe(await sha256hex(given), await sha256hex(env.PASSCODE));
+        if (!ok) { rec.n++; LOGIN_HITS.set(ip, rec); return json({ ok: false }, 401, cors); }
+        LOGIN_HITS.delete(ip);
+        const headers = Object.assign({}, cors, { 'set-cookie': setCookie(await sessionValue(env), 2592000) });
+        return json({ ok: true }, 200, headers);
+      }
+      if (url.pathname === '/api/admin/logout' && req.method === 'POST') {
+        const headers = Object.assign({}, cors, { 'set-cookie': setCookie('x', 0) });
+        return json({ ok: true }, 200, headers);
+      }
+
+      if (url.pathname === '/admin') {
+        if (!(await authed(req, env))) return html(loginPage(''));
+        return html(DASH);
+      }
+
+      if (url.pathname.indexOf('/api/admin/') === 0) {
+        if (!(await authed(req, env))) return json({ ok: false, error: 'auth' }, 401, cors);
+
+        if (url.pathname === '/api/admin/state' && req.method === 'GET') {
+          const orders = await env.DB.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 300').all();
+          const bookings = await env.DB.prepare('SELECT * FROM bookings ORDER BY date DESC, time DESC LIMIT 300').all();
+          return json({ ok: true, orders: orders.results || [], bookings: bookings.results || [], topic: await getTopic(env) }, 200, cors);
+        }
+
+        let m = url.pathname.match(/^\/api\/admin\/order\/(\d+)\/status$/);
+        if (m && req.method === 'POST') {
+          const b = await readJson(req);
+          const s = b && b.status;
+          if (['new', 'confirmed', 'out', 'done', 'cancelled'].indexOf(s) < 0) return json({ ok: false }, 400, cors);
+          await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind(s, Number(m[1])).run();
+          return json({ ok: true }, 200, cors);
+        }
+
+        m = url.pathname.match(/^\/api\/admin\/booking\/(\d+)\/status$/);
+        if (m && req.method === 'POST') {
+          const b = await readJson(req);
+          const s = b && b.status;
+          if (['new', 'confirmed', 'cancelled'].indexOf(s) < 0) return json({ ok: false }, 400, cors);
+          await env.DB.prepare('UPDATE bookings SET status=? WHERE id=?').bind(s, Number(m[1])).run();
+          return json({ ok: true }, 200, cors);
+        }
+        return json({ ok: false, error: 'not_found' }, 404, cors);
+      }
+
+      return json({ ok: false, error: 'not_found' }, 404, cors);
+    } catch (e) {
+      return json({ ok: false, error: 'server', detail: String(e && e.message || e).slice(0, 200) }, 500, cors);
+    }
+  }
+};
+
+async function handleOrder(req, env, cors, url) {
+  const b = await readJson(req);
+  if (!b) return json({ ok: false, error: 'bad_request' }, 400, cors);
+  if (b.hp) return json({ ok: true, code: '', total: 0 }, 200, cors);
+
+  const name = clean(b.name, 60);
+  const phone = digits(b.phone);
+  const address = clean(b.address, 300);
+  const note = clean(b.note, 300);
+  if (name.length < 2) return json({ ok: false, error: 'name' }, 400, cors);
+  if (!/^\+?\d{8,15}$/.test(phone)) return json({ ok: false, error: 'phone' }, 400, cors);
+  if (address.length < 5) return json({ ok: false, error: 'address' }, 400, cors);
+
+  const items = Array.isArray(b.items) ? b.items.slice(0, 60) : [];
+  if (!items.length) return json({ ok: false, error: 'items' }, 400, cors);
+
+  const out = [];
+  let total = 0;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i] || {};
+    const m = MENU[String(it.id)];
+    if (!m) return json({ ok: false, error: 'item' }, 400, cors);
+    const v = parseInt(it.v, 10) || 0;
+    const variant = m.v[v];
+    if (!variant) return json({ ok: false, error: 'variant' }, 400, cors);
+    const qty = Math.max(1, Math.min(99, parseInt(it.qty, 10) || 0));
+    const price = variant[1];
+    total += price * qty;
+    out.push({ id: it.id, name: m.n, size: variant[0] || '', price: price, qty: qty });
+  }
+  if (total <= 0) return json({ ok: false, error: 'items' }, 400, cors);
+
+  const ip = clientIp(req);
+  const salt = await sha256hex('ip|' + (env.PASSCODE || 'x'));
+  const ipHash = (await sha256hex(ip + '|' + salt)).slice(0, 24);
+  const since = new Date(Date.now() - 10 * 60000).toISOString();
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM orders WHERE ip=? AND created_at > ?').bind(ipHash, since).first();
+  if (recent && recent.n >= 6) return json({ ok: false, error: 'rate' }, 429, cors);
+
+  const now = new Date().toISOString();
+  const ins = await env.DB.prepare(
+    'INSERT INTO orders (code, created_at, name, phone, address, note, items, total, status, ip) VALUES (?,?,?,?,?,?,?,?,?,?)'
+  ).bind('', now, name, phone, address, note, JSON.stringify(out), total, 'new', ipHash).run();
+  const id = ins.meta && ins.meta.last_row_id;
+  const code = 'S-' + String(id).padStart(4, '0');
+  await env.DB.prepare('UPDATE orders SET code=? WHERE id=?').bind(code, id).run();
+
+  const lines = out.map(function (it) { return it.qty + 'x ' + it.name + (it.size ? ' (' + it.size + ')' : '') + ' - ' + (it.price * it.qty) + ' LE'; });
+  const body = 'طلب تيك أواي جديد ' + code + '\n' +
+    name + ' - ' + phone + '\n' + address + '\n' +
+    lines.join('\n') + '\n' +
+    'الإجمالي: ' + total + ' جنيه' + (note ? ('\nملاحظة: ' + note) : '');
+  await notify(env, 'New order ' + code + ' - ' + total + ' LE', body, url.origin + '/admin');
+
+  return json({ ok: true, code: code, total: total }, 200, cors);
+}
+
+async function handleBooking(req, env, cors, url) {
+  const b = await readJson(req);
+  if (!b) return json({ ok: false, error: 'bad_request' }, 400, cors);
+  if (b.hp) return json({ ok: true, code: '' }, 200, cors);
+
+  const name = clean(b.name, 60);
+  const phone = digits(b.phone);
+  const party = clean(b.party, 4);
+  const date = clean(b.date, 10);
+  const time = clean(b.time, 5);
+  const note = clean(b.note, 300);
+
+  if (name.length < 2) return json({ ok: false, error: 'name' }, 400, cors);
+  if (!/^\+?\d{8,15}$/.test(phone)) return json({ ok: false, error: 'phone' }, 400, cors);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ ok: false, error: 'date' }, 400, cors);
+  if (!/^\d{1,2}:\d{2}$/.test(time)) return json({ ok: false, error: 'time' }, 400, cors);
+  if (!party) return json({ ok: false, error: 'party' }, 400, cors);
+
+  const ip = clientIp(req);
+  const salt = await sha256hex('ip|' + (env.PASSCODE || 'x'));
+  const ipHash = (await sha256hex(ip + '|' + salt)).slice(0, 24);
+  const since = new Date(Date.now() - 10 * 60000).toISOString();
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM bookings WHERE ip=? AND created_at > ?').bind(ipHash, since).first();
+  if (recent && recent.n >= 6) return json({ ok: false, error: 'rate' }, 429, cors);
+
+  const now = new Date().toISOString();
+  const ins = await env.DB.prepare(
+    'INSERT INTO bookings (code, created_at, name, phone, party, date, time, note, status, ip) VALUES (?,?,?,?,?,?,?,?,?,?)'
+  ).bind('', now, name, phone, party, date, time, note, 'new', ipHash).run();
+  const id = ins.meta && ins.meta.last_row_id;
+  const code = 'B-' + String(id).padStart(4, '0');
+  await env.DB.prepare('UPDATE bookings SET code=? WHERE id=?').bind(code, id).run();
+
+  const body = 'حجز ترابيزة جديد ' + code + '\n' +
+    name + ' - ' + phone + '\n' +
+    party + ' أفراد - ' + date + ' الساعة ' + time + (note ? ('\nملاحظة: ' + note) : '');
+  await notify(env, 'New booking ' + code + ' - ' + party + 'p ' + date + ' ' + time, body, url.origin + '/admin');
+
+  return json({ ok: true, code: code }, 200, cors);
+}

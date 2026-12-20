@@ -1,0 +1,8 @@
+name = "sensei-sushi-orders"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sensei-sushi"
+database_id = "0c43b2ca-5884-4d1c-a1b7-3f1aeeb78fe5"
