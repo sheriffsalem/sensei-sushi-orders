@@ -86,16 +86,32 @@ async function notify(env, title, body, click) {
   }
 }
 
+async function passHash(env) {
+  const row = await env.DB.prepare("SELECT v FROM settings WHERE k='passcode_hash'").first();
+  let h = (row && row.v) || '';
+  if (env.PASSCODE) {
+    const eh = await sha256hex('pc|' + env.PASSCODE);
+    if (h !== eh) {
+      await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('passcode_hash', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(eh).run();
+      h = eh;
+    }
+  }
+  return h;
+}
+
 async function sessionValue(env) {
-  return await sha256hex('sensei-session-v1|' + (env.PASSCODE || ''));
+  const h = await passHash(env);
+  if (!h) return '';
+  return await sha256hex('sensei-session-v2|' + h);
 }
 
 async function authed(req, env) {
-  if (!env.PASSCODE) return false;
+  const expect = await sessionValue(env);
+  if (!expect) return false;
   const cookie = req.headers.get('Cookie') || '';
   const m = cookie.match(/(?:^|;\s*)ses=([a-f0-9]{64})/);
   if (!m) return false;
-  return timingSafe(m[1], await sessionValue(env));
+  return timingSafe(m[1], expect);
 }
 
 function setCookie(value, maxAge) {
@@ -136,7 +152,8 @@ export default {
       if (url.pathname === '/') return Response.redirect(url.origin + '/admin', 302);
       if (url.pathname === '/api/health') {
         const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM orders').first();
-        return json({ ok: true, orders: c ? c.n : 0, hasPasscode: !!env.PASSCODE }, 200, cors);
+        const h = await passHash(env);
+        return json({ ok: true, orders: c ? c.n : 0, hasPasscode: !!h, fromSecret: !!env.PASSCODE }, 200, cors);
       }
       if (url.pathname === '/manifest.webmanifest') {
         return new Response(JSON.stringify({
@@ -157,7 +174,8 @@ export default {
         if (rec.n >= 12) return json({ ok: false, error: 'too_many' }, 429, cors);
         const b = await readJson(req);
         const given = b && typeof b.passcode === 'string' ? b.passcode : '';
-        const ok = env.PASSCODE && timingSafe(await sha256hex(given), await sha256hex(env.PASSCODE));
+        const stored = await passHash(env);
+        const ok = !!stored && timingSafe(await sha256hex('pc|' + given), stored);
         if (!ok) { rec.n++; LOGIN_HITS.set(ip, rec); return json({ ok: false }, 401, cors); }
         LOGIN_HITS.delete(ip);
         const headers = Object.assign({}, cors, { 'set-cookie': setCookie(await sessionValue(env), 2592000) });
