@@ -8,11 +8,14 @@ CREATE TABLE IF NOT EXISTS orders (
   note TEXT,
   items TEXT NOT NULL,
   total INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'new',
-  ip TEXT
+  status TEXT NOT NULL DEFAULT 'confirmed',
+  ip TEXT,
+  seen INTEGER NOT NULL DEFAULT 0,
+  token TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_ip ON orders(ip);
+CREATE INDEX IF NOT EXISTS idx_orders_token ON orders(token);
 CREATE TABLE IF NOT EXISTS bookings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   code TEXT NOT NULL DEFAULT '',
@@ -24,8 +27,14 @@ CREATE TABLE IF NOT EXISTS bookings (
   time TEXT NOT NULL,
   note TEXT,
   status TEXT NOT NULL DEFAULT 'new',
-  ip TEXT
+  ip TEXT,
+  seen INTEGER NOT NULL DEFAULT 0,
+  token TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_bookings_date ON bookings(date);
 CREATE INDEX IF NOT EXISTS idx_bookings_ip ON bookings(ip);
+CREATE INDEX IF NOT EXISTS idx_bookings_token ON bookings(token);
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+
+-- Existing databases: the Worker adds seen/token itself on the first request
+-- (see ensureSchema in worker.js), so no manual migration is needed.
