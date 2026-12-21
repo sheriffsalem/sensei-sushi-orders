@@ -984,10 +984,8 @@ async function handleOrder(req, env, cors, url, ctx) {
   await env.DB.prepare('UPDATE orders SET code=? WHERE id=?').bind(code, id).run();
 
   const lines = out.map(function (it) { return it.qty + 'x ' + it.name + (it.size ? ' (' + it.size + ')' : '') + ' - ' + (it.price * it.qty) + ' LE'; });
-  const body = (mode === 'pickup' ? 'طلب استلام من الفرع جديد ' : 'طلب ديليفري جديد ') + code + ' (اتأكد أوتوماتيك)\n' +
-    name + ' - ' + phone + '\n' + (mode === 'pickup' ? 'استلام من الفرع\n' : addr + '\n') +
-    lines.join('\n') + '\n' +
-    'الإجمالي: ' + total + ' جنيه' + (note ? ('\nملاحظة: ' + note) : '');
+  const body = (mode === 'pickup' ? 'طلب استلام من الفرع' : 'طلب ديليفري') + '\n' +
+    'رقم الطلب: ' + code + ' - الإجمالي: ' + total + ' جنيه';
   await queueNotify(env, ctx, 'order', code, 'New order ' + code + ' - ' + total + ' LE', body, url.origin + '/admin');
 
   return json({ ok: true, code: code, total: total, status: 'confirmed', mode: mode, track: url.origin + '/t/' + token }, 200, cors);
@@ -1038,8 +1036,7 @@ async function handleBooking(req, env, cors, url, ctx) {
   await env.DB.prepare('UPDATE bookings SET code=? WHERE id=?').bind(code, id).run();
 
   const body = 'حجز ترابيزة جديد ' + code + '\n' +
-    name + ' - ' + phone + '\n' +
-    party + ' أفراد - ' + date + ' الساعة ' + time + (note ? ('\nملاحظة: ' + note) : '');
+    party + ' أفراد - ' + date + ' الساعة ' + time;
   await queueNotify(env, ctx, 'booking', code, 'New booking ' + code + ' - ' + party + 'p ' + date + ' ' + time, body, url.origin + '/admin');
 
   return json({ ok: true, code: code, status: 'new', track: url.origin + '/t/' + token }, 200, cors);
